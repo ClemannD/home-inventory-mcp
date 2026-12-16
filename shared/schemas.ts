@@ -44,7 +44,11 @@ export const warrantyInput = z.object({
   policy_number: text(120),
   notes: z.string().max(5_000).nullish()
 });
-export const warrantyPatch = warrantyInput.partial();
+// `partial()` keeps a field's default, so `kind` needs a version without one, or an update that
+// omits it resets it.
+export const warrantyPatch = warrantyInput
+  .extend({ kind: z.enum(WARRANTY_KINDS).describe("Defaults to manufacturer for a new warranty") })
+  .partial();
 export type WarrantyInput = z.infer<typeof warrantyInput>;
 export type WarrantyPatch = z.infer<typeof warrantyPatch>;
 

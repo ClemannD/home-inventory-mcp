@@ -17,10 +17,11 @@
  *   --worker     Worker and resource name prefix (default home-inventory-mcp)
  *   --no-ai      leave out the Workers AI binding (no text extraction from PDFs and images)
  *
- * Re-running is safe: existing resources are found by name and reused.
+ * Re-running is safe: existing resources are found by name and reused. --local
+ * refuses to replace a wrangler.jsonc that was written for a deployment.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 
@@ -41,6 +42,7 @@ const { values: args } = parseArgs({
 
 const CONFIG = "wrangler.jsonc";
 const COMPATIBILITY_DATE = "2026-08-22";
+const LOCAL_D1_ID = "00000000-0000-0000-0000-000000000000";
 
 const wrangler = (...cmd: string[]): string => execFileSync("npx", ["wrangler", ...cmd], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
@@ -141,6 +143,11 @@ const main = async () => {
   const timezone = args.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC";
 
   if (args.local) {
+    if (existsSync(CONFIG) && !readFileSync(CONFIG, "utf8").includes(LOCAL_D1_ID)) {
+      throw new Error(
+        `${CONFIG} is set up for a deployment, and git doesn't track it. Left it unchanged. To set up local development here, move it somewhere safe first, or use a separate clone.`
+      );
+    }
     writeFileSync(
       CONFIG,
       render({
@@ -153,7 +160,7 @@ const main = async () => {
         timezone,
         currency: args.currency!,
         name: args.name!,
-        d1Id: "00000000-0000-0000-0000-000000000000",
+        d1Id: LOCAL_D1_ID,
         kvId: "local",
         ai: false,
         local: true
