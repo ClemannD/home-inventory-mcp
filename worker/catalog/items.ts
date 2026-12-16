@@ -33,8 +33,8 @@ export interface ItemFilters {
   readonly category?: string;
   readonly location?: string;
   readonly warranty?: WarrantyState | "none";
-  /** Defaults to false: archived items are hidden. */
-  readonly archived?: boolean;
+  /** Defaults to "exclude". */
+  readonly archived?: "exclude" | "include" | "only";
   readonly limit?: number;
 }
 
@@ -85,8 +85,9 @@ const warrantiesFor = async (env: Env, ids: string[], today: string): Promise<Ma
 };
 
 export const listItems = async (env: Env, filters: ItemFilters, today: string): Promise<ItemSummary[]> => {
-  const where: string[] = ["archived = ?"];
-  const params: unknown[] = [filters.archived ? 1 : 0];
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (filters.archived !== "include") (where.push("archived = ?"), params.push(filters.archived === "only" ? 1 : 0));
   if (filters.q?.trim()) {
     const ids = await matchingIds(env.DB, filters.q, "item");
     if (!ids.size) return [];
@@ -97,7 +98,7 @@ export const listItems = async (env: Env, filters: ItemFilters, today: string): 
   if (filters.location) (where.push("location = ? COLLATE NOCASE"), params.push(filters.location));
   const rows = await all<ItemRow>(
     env.DB,
-    `SELECT items.*, ${PHOTO} FROM items WHERE ${where.join(" AND ")} ORDER BY name COLLATE NOCASE LIMIT ?`,
+    `SELECT items.*, ${PHOTO} FROM items ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY name COLLATE NOCASE LIMIT ?`,
     ...params,
     Math.min(filters.limit ?? 1000, 1000)
   );

@@ -103,7 +103,7 @@ route("GET", "/api/items", async ({ env, url, today }) => {
         ...(p.get("category") ? { category: p.get("category")! } : {}),
         ...(p.get("location") ? { location: p.get("location")! } : {}),
         ...(warranty ? { warranty: warranty as never } : {}),
-        archived: p.get("archived") === "1"
+        archived: p.get("archived") === "1" ? "only" : "exclude"
       },
       today
     )

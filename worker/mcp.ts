@@ -55,7 +55,7 @@ const listItemsInput = z.object({
   category: z.string().max(80).optional(),
   location: z.string().max(120).optional(),
   warranty: z.enum(["active", "expiring", "expired", "lifetime", "not_started", "none"]).optional(),
-  include_archived: z.boolean().default(false)
+  include_archived: z.boolean().default(false).describe("Also list archived items; each row says whether it is archived")
 });
 
 /** Largest file accepted by upload_file, in bytes. Larger files go through an upload link. */
@@ -220,7 +220,7 @@ const buildServer = async (): Promise<McpServer> => {
               ...(a.category ? { category: a.category } : {}),
               ...(a.location ? { location: a.location } : {}),
               ...(a.warranty ? { warranty: a.warranty } : {}),
-              archived: a.include_archived
+              archived: a.include_archived ? "include" : "exclude"
             },
             today
           )

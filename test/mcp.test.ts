@@ -158,6 +158,30 @@ describe("tools", () => {
     expect(listed.map((i: { name: string }) => i.name)).toEqual(["Kitchen range"]);
   });
 
+  it("lists archived items beside current ones when asked to include them", async () => {
+    await tool("save_item", { name: "Current kettle", location: "Pantry" });
+    const old = (await tool("save_item", { name: "Old kettle", location: "Pantry" })).data;
+    await tool("save_item", { id: old.id, archived: true });
+    const names = async (args: Record<string, unknown>) =>
+      (await tool("list_items", { location: "Pantry", ...args })).data.map((i: { name: string; archived: boolean }) => [i.name, i.archived]);
+
+    expect(await names({ include_archived: true })).toEqual([
+      ["Current kettle", false],
+      ["Old kettle", true]
+    ]);
+    expect(await names({})).toEqual([["Current kettle", false]]);
+  });
+
+  it("keeps a warranty's kind when an update doesn't mention it", async () => {
+    const item = (await tool("save_item", { name: "Headphones" })).data;
+    const card = (await tool("save_warranty", { item_id: item.id, provider: "Chase Sapphire", kind: "credit_card" })).data;
+    const updated = (await tool("save_warranty", { id: card.id, ends_on: "2099-01-01" })).data;
+    expect(updated).toMatchObject({ kind: "credit_card", ends_on: "2099-01-01" });
+
+    const plain = (await tool("save_warranty", { item_id: item.id, provider: "Sony" })).data;
+    expect(plain.kind).toBe("manufacturer");
+  });
+
   it("keeps a standalone receipt with a tracking number and deletes it", async () => {
     const receipt = (await tool("save_entry", { type: "receipt", title: "Shipped gift to Mom", fields: { tracking_numbers: ["9400111899223456789012"] } })).data;
     const hit = (await tool("search", { query: "9400111899223456789012" })).data.results[0];

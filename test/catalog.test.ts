@@ -59,6 +59,17 @@ describe("items", () => {
     expect(item.warranty).toMatchObject({ provider: "Card", status: "expiring" });
   });
 
+  it("changes only the warranty fields a PATCH names", async () => {
+    const lamp = await api<ItemDetail>("POST", "/api/items", { name: "Desk lamp", archived: true });
+    const w = await api<Warranty>("POST", `/api/items/${lamp.id}/warranties`, { provider: "Card", kind: "credit_card" });
+    expect(await api<Warranty>("PATCH", `/api/warranties/${w.id}`, { notes: "Claim online" })).toMatchObject({ kind: "credit_card", notes: "Claim online" });
+  });
+
+  it("lists only archived items when the app asks for them", async () => {
+    const items = await api<ItemSummary[]>("GET", "/api/items?archived=1");
+    expect(items.map((i) => [i.name, i.archived])).toEqual([["Desk lamp", true]]);
+  });
+
   it("filters the list by warranty status, location and text", async () => {
     await api("POST", "/api/items", { name: "Kitchen range", category: "range", location: "Kitchen", brand: "GE", model: "JGB735" });
     expect((await api<ItemSummary[]>("GET", "/api/items?warranty=expiring")).map((i) => i.name)).toEqual(["Living room TV"]);
