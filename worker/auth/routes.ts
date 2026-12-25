@@ -18,9 +18,13 @@ import { loginOptions, loginVerify, relyingParty } from "./passkeys";
 import { clearedSessionCookie, createSession, currentSession, endSession, readSessionToken, sessionCookie } from "./session";
 import type { UserRow } from "./users";
 
-/** A path on this site to return to after sign-in. Anything else becomes "/". */
+/**
+ * A path on this site to return to after sign-in. Anything else becomes "/".
+ * Control characters are rejected because URL parsers drop tabs and newlines,
+ * which turns "/<tab>/host" into "//host".
+ */
 export const safeNext = (value: string | null | undefined): string =>
-  value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : "/";
+  value && /^\/(?![/\\])[^\x00-\x1f]*$/.test(value) ? value : "/";
 
 const signedIn = async (env: Env, request: Request, url: URL, result: CodeResult<UserRow>): Promise<Response> => {
   if (!result.ok) return fail(result.error, result.status);
