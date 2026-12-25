@@ -72,6 +72,25 @@ describe("items", () => {
     const soon = await api<Array<Warranty & { item_name: string }>>("GET", "/api/warranties?within=30");
     expect(soon.map((w) => [w.item_name, w.provider])).toEqual([["Living room TV", "Card"]]);
   });
+
+  it("shows the warranty in force ahead of a plan that starts later", async () => {
+    const { id } = await api<ItemDetail>("POST", "/api/items", { name: "Zephyr dehumidifier" });
+    await api("POST", `/api/items/${id}/warranties`, { provider: "Maker", ends_on: addDays(day, 200) });
+    await api("POST", `/api/items/${id}/warranties`, { provider: "Plan", kind: "extended", starts_on: addDays(day, 201), ends_on: addDays(day, 900) });
+
+    const active = await api<ItemSummary[]>("GET", "/api/items?warranty=active");
+    expect(active.map((i) => [i.name, i.warranty])).toEqual([
+      ["Zephyr dehumidifier", { status: "active", ends_on: addDays(day, 200), days_left: 200, provider: "Maker" }]
+    ]);
+  });
+
+  it("shows a plan that starts later ahead of an expired warranty", async () => {
+    const { id } = await api<ItemDetail>("POST", "/api/items", { name: "Quasar humidifier" });
+    await api("POST", `/api/items/${id}/warranties`, { provider: "Maker", ends_on: addDays(day, -1) });
+    await api("POST", `/api/items/${id}/warranties`, { provider: "Plan", kind: "extended", starts_on: addDays(day, 10), ends_on: addDays(day, 375) });
+
+    expect((await api<ItemDetail>("GET", `/api/items/${id}`)).warranty).toMatchObject({ provider: "Plan", status: "not_started" });
+  });
 });
 
 describe("files", () => {

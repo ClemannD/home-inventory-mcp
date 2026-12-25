@@ -38,9 +38,15 @@ export interface ItemFilters {
   readonly limit?: number;
 }
 
-/** The warranty that lasts longest: one without an end date, else the latest end date. */
+const STATUS_RANK: Record<WarrantyState, number> = { active: 0, expiring: 0, lifetime: 0, not_started: 1, expired: 2 };
+
+/** A warranty in force today, else one that hasn't started, else an expired one. Ties go to no end date, then the latest. */
 const bestWarranty = (warranties: Warranty[]): Warranty | undefined =>
-  [...warranties].sort((a, b) => (a.ends_on === null ? -1 : b.ends_on === null ? 1 : b.ends_on.localeCompare(a.ends_on)))[0];
+  [...warranties].sort(
+    (a, b) =>
+      STATUS_RANK[a.status] - STATUS_RANK[b.status] ||
+      (a.ends_on === null ? -1 : b.ends_on === null ? 1 : b.ends_on.localeCompare(a.ends_on))
+  )[0];
 
 const summary = (row: ItemRow, warranties: Warranty[]): ItemSummary => {
   const w = bestWarranty(warranties);
