@@ -41,7 +41,7 @@ export const destinationFor = (to: string): Destination => {
 export const ingestAddressFor = (ingest: string | undefined, id: string): string | null =>
   ingest && ingest.includes("@") ? ingest.replace("@", `+${id}@`) : null;
 
-const ENTITIES: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'" };
+const ENTITIES: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
 /** Plain text from an HTML email body: block elements become line breaks, tags are dropped. */
 export const htmlToText = (html: string): string =>
@@ -51,10 +51,11 @@ export const htmlToText = (html: string): string =>
     .replace(/<\/(p|div|tr|li|h[1-6]|table)>/gi, "\n")
     .replace(/<\/t[dh]>/gi, "\t")
     .replace(/<[^>]+>/g, "")
-    .replace(/&(#\d+|#x[0-9a-f]+|\w+);/gi, (m, code: string) => {
-      if (code.startsWith("#x")) return String.fromCodePoint(parseInt(code.slice(2), 16));
-      if (code.startsWith("#") && code !== "#39") return String.fromCodePoint(Number(code.slice(1)));
-      return ENTITIES[code.toLowerCase()] ?? m;
+    .replace(/&(#\d+|#x[0-9a-f]+|\w+);/gi, (m, name: string) => {
+      const code = name.toLowerCase();
+      if (!code.startsWith("#")) return ENTITIES[code] ?? m;
+      const point = code.startsWith("#x") ? parseInt(code.slice(2), 16) : Number(code.slice(1));
+      return point <= 0x10ffff ? String.fromCodePoint(point) : m;
     })
     .replace(/[ \u00a0]+/g, " ")
     .replace(/[ \t]*\n[ \t]*/g, "\n")
