@@ -113,6 +113,11 @@ describe("tools", () => {
     expect(icons.map((i) => i.src)).toContain("https://home.example.com/icon-512.png");
   });
 
+  it("advertises tools without change notifications", async () => {
+    const res = await rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+    expect(res.result.capabilities.tools).toEqual({ listChanged: false });
+  });
+
   it("lists the tools with read-only and destructive hints", async () => {
     const res = await rpc("tools/list", {});
     const tools = res.result.tools as { name: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } }[];

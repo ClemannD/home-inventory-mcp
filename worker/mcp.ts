@@ -104,7 +104,11 @@ const buildServer = async (): Promise<McpServer> => {
   const props = getMcpAuthContext()?.props as { userId?: string } | undefined;
   const user = props?.userId ? await userById(e, props.userId) : null;
   const today = todayIn(timezone(e));
-  const server = new McpServer({ name: appName(e), version: VERSION, icons: icons(e) });
+  const server = new McpServer(
+    { name: appName(e), version: VERSION, icons: icons(e) },
+    // The tool list only changes on deploy, so clients have nothing to subscribe to.
+    { capabilities: { tools: { listChanged: false } } }
+  );
 
   /** Every tool runs as the member who connected. A removed member's grant stops working. */
   const tool = <T>(fn: (args: T) => Promise<ToolResult>) => async (args: T): Promise<ToolResult> => {
