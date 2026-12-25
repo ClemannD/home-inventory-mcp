@@ -6,7 +6,10 @@ import { destinationFor, handleEmail, htmlToText, ingestAddressFor } from "../wo
 import { createEntry, getEntry, listEntries } from "../worker/catalog/entries";
 import { createItem } from "../worker/catalog/items";
 
-const mime = (from: string, subject: string) =>
+const HTML =
+  "<html><head><style>p{color:red}</style></head><body><p>Thanks for your order&nbsp;#123.</p><p>Tracking: 1Z999AA10123456784</p></body></html>";
+
+const mime = (from: string, subject: string, html = HTML) =>
   [
     `From: Store <${from}>`,
     "To: inventory@example.com",
@@ -18,7 +21,7 @@ const mime = (from: string, subject: string) =>
     "--b1",
     'Content-Type: text/html; charset="utf-8"',
     "",
-    "<html><head><style>p{color:red}</style></head><body><p>Thanks for your order&nbsp;#123.</p><p>Tracking: 1Z999AA10123456784</p></body></html>",
+    html,
     "--b1",
     'Content-Type: application/pdf; name="label.pdf"',
     'Content-Disposition: attachment; filename="label.pdf"',
@@ -69,6 +72,16 @@ describe("email ingest", () => {
     expect(entry.files[0]).toMatchObject({ name: "label.pdf", kind: "receipt", content_type: "application/pdf" });
   });
 
+  it("files a message whose HTML has an out-of-range character reference", async () => {
+    const raw = mime("orders@store.example", "Odd markup", "<p>Total: $20 &#9999999999;</p><p>Ships Friday</p>");
+    const { msg, rejected } = message("me@example.com", "inventory@example.com", raw);
+    await handleEmail(msg, env, ctx());
+    expect(rejected).toEqual([]);
+    const summary = (await listEntries(env, {})).find((e) => e.title === "Odd markup");
+    expect(summary).toMatchObject({ type: "receipt", source: "email", file_count: 1 });
+    expect((await getEntry(env, summary!.id))!.notes).toBe("Total: $20 &#9999999999;\nShips Friday");
+  });
+
   it("reads the destination from plus addressing", () => {
     expect(destinationFor("inventory+note@example.com")).toEqual({ kind: "new", type: "note" });
     expect(destinationFor("inventory+SERVICE@example.com")).toEqual({ kind: "new", type: "service" });
@@ -115,5 +128,10 @@ describe("email ingest", () => {
 
   it("converts HTML bodies to text", () => {
     expect(htmlToText("<p>A&amp;B</p><table><tr><td>x</td><td>y</td></tr></table><br>&#8212;")).toBe("A&B\nx\ty\n\n—");
+  });
+
+  it("decodes valid character references and leaves invalid ones as written", () => {
+    expect(htmlToText("&#X2192; &#x2192; &#39; &#8212; &AMP; &bogus;")).toBe("→ → ' — & &bogus;");
+    for (const ref of ["&#9999999999;", "&#x110000;", "&#xD800;"]) expect(htmlToText(ref)).toBe(ref);
   });
 });
