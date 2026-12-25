@@ -29,6 +29,32 @@ const rpc = async (method: string, params: unknown, id = 1) => {
   return JSON.parse(payload) as { result?: any; error?: { message: string } };
 };
 
+/** A request from a client on protocol 2026-07-28, which sends its version with every request. */
+const modernRpc = (method: string, params: Record<string, unknown> = {}): Promise<Response> =>
+  call("POST", "/mcp", {
+    origin: null,
+    headers: {
+      authorization: `Bearer ${token}`,
+      accept: "application/json, text/event-stream",
+      host: "home.example.com",
+      "mcp-protocol-version": "2026-07-28",
+      "mcp-method": method
+    },
+    body: {
+      jsonrpc: "2.0",
+      id: 1,
+      method,
+      params: {
+        ...params,
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" },
+          "io.modelcontextprotocol/clientCapabilities": {}
+        }
+      }
+    }
+  });
+
 const tool = async (name: string, args: Record<string, unknown> = {}) => {
   const res = await rpc("tools/call", { name, arguments: args });
   if (res.error) throw new Error(res.error.message);
@@ -111,6 +137,19 @@ describe("tools", () => {
     const res = await rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" } });
     const icons = res.result.serverInfo.icons as { src: string }[];
     expect(icons.map((i) => i.src)).toContain("https://home.example.com/icon-512.png");
+  });
+
+  it("tells clients there are no tool-list changes to subscribe to", async () => {
+    const init = await rpc("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+    expect(init.result.capabilities.tools).toEqual({ listChanged: false });
+
+    // Clients on protocol 2026-07-28 read capabilities from server/discover and can open listen streams.
+    const discover = await jsonOf<{ result: any }>(await modernRpc("server/discover"));
+    expect(discover.result.capabilities.tools).toEqual({ listChanged: false });
+
+    // text() resolves only if the server ends the stream.
+    const listen = await (await modernRpc("subscriptions/listen", { notifications: { toolsListChanged: true } })).text();
+    expect(listen).toContain('"resultType":"complete"');
   });
 
   it("lists the tools with read-only and destructive hints", async () => {
