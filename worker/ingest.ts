@@ -55,8 +55,7 @@ export const htmlToText = (html: string): string =>
       const code = name.toLowerCase();
       if (!code.startsWith("#")) return ENTITIES[code] ?? m;
       const point = code.startsWith("#x") ? parseInt(code.slice(2), 16) : Number(code.slice(1));
-      const valid = point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff);
-      return valid ? String.fromCodePoint(point) : m;
+      return point <= 0x10ffff ? String.fromCodePoint(point) : m;
     })
     .replace(/[ \u00a0]+/g, " ")
     .replace(/[ \t]*\n[ \t]*/g, "\n")

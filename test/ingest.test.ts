@@ -130,8 +130,9 @@ describe("email ingest", () => {
     expect(htmlToText("<p>A&amp;B</p><table><tr><td>x</td><td>y</td></tr></table><br>&#8212;")).toBe("A&B\nx\ty\n\n—");
   });
 
-  it("decodes valid character references and leaves invalid ones as written", () => {
+  it("decodes character references and leaves out-of-range ones as written", () => {
     expect(htmlToText("&#X2192; &#x2192; &#39; &#8212; &AMP; &bogus;")).toBe("→ → ' — & &bogus;");
-    for (const ref of ["&#9999999999;", "&#x110000;", "&#xD800;"]) expect(htmlToText(ref)).toBe(ref);
+    expect(htmlToText("&#55357;&#56832; &#xD83D;&#xDE00; &#128512;")).toBe("😀 😀 😀");
+    for (const ref of ["&#9999999999;", "&#x110000;"]) expect(htmlToText(ref)).toBe(ref);
   });
 });
