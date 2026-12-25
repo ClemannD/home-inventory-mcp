@@ -48,7 +48,7 @@ export interface ItemSummary {
   readonly archived: boolean;
   /** First photo, for thumbnails. */
   readonly photo_id: string | null;
-  /** The warranty that ends last, if any. */
+  /** The warranty in force today, else one that hasn't started, else an expired one. Null when the item has none. */
   readonly warranty: Pick<Warranty, "status" | "ends_on" | "days_left" | "provider"> | null;
 }
 
