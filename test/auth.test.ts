@@ -11,6 +11,13 @@ import type { Me, Member } from "../shared/api";
 const OWNER = "owner@example.com";
 let owner = "";
 
+/** The return path in the sign-in page's script, as written and as the script reads it. */
+const nextOnLoginPage = async (next: string): Promise<{ source: string; value: string }> => {
+  const page = await (await call("GET", `/login?next=${encodeURIComponent(next)}`)).text();
+  const source = /const NEXT = (.*);\n/.exec(page)![1]!;
+  return { source, value: JSON.parse(source) as string };
+};
+
 describe("session gate", () => {
   it("redirects pages to /login and rejects /api without a session", async () => {
     const page = await call("GET", "/items?warranty=expiring");
@@ -25,6 +32,26 @@ describe("session gate", () => {
     expect(await login.text()).toContain("Sign in with a passkey");
     for (const path of ["/manifest.webmanifest", "/favicon.ico", "/favicon.svg", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png"]) {
       expect((await call("GET", path)).status, path).toBe(200);
+    }
+  });
+
+  it("keeps ordinary return paths unchanged", async () => {
+    for (const path of ["/", "/items?warranty=expiring&x=1", "/authorize?redirect_uri=https%3A%2F%2Fclient.example%2Fcb&scope=a%20b&state=x%25y"]) {
+      expect((await nextOnLoginPage(path)).source).toBe(`"${path}"`);
+    }
+  });
+
+  it("escapes markup in the return path", async () => {
+    const path = "/</script><script>x</script>";
+    const { source, value } = await nextOnLoginPage(path);
+    expect(source).not.toContain("<");
+    expect(source).toContain("\\u003c/script>");
+    expect(value).toBe(path);
+  });
+
+  it("replaces return paths that leave the site with /", async () => {
+    for (const path of ["https://evil.example", "//evil.example", "/\\evil.example", "/\t/evil.example", "/\n/evil.example", "/\r\\evil.example"]) {
+      expect((await nextOnLoginPage(path)).value, JSON.stringify(path)).toBe("/");
     }
   });
 

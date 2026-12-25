@@ -91,7 +91,7 @@ export const loginPage = (ctx: LoginPageContext): string =>
   <button id="back" class="link" type="button">Use a different email</button>
 </form>
 <p id="msg" class="msg" role="status"></p>`,
-    `const NEXT = ${JSON.stringify(ctx.next)};
+    `const NEXT = ${JSON.stringify(ctx.next).replaceAll("<", "\\u003c")};
 const $ = (id) => document.getElementById(id);
 const say = (text, error) => { const m = $("msg"); m.textContent = text || ""; m.className = error ? "msg error" : "msg"; };
 const post = async (path, body) => {
